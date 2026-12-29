@@ -1,0 +1,8 @@
+.env
+.env.*
+/data
+/scripts
+/docs
+/supabase
+node_modules
+.next

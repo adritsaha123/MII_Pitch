@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* Values come from DESIGN.md. */
+@theme {
+  --color-*: initial;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-stone: #e0e0db;
+  --color-charcoal: #2a2829;
+  --font-serif: "garamond-premier-pro-display", var(--garamond), Garamond, serif;
+  --font-sans: "aktiv-grotesk", var(--grotesk), Arial, sans-serif;
+  --radius-button: 7.2px;
+  --text-small: 0.9375rem;
+  --text-body: 1.0125rem;
+  --text-body--line-height: 1.4;
+  --text-lead: 1.43rem;
+  --text-lead--line-height: 1.4;
+  --text-h3: 1.74rem;
+  --text-h3--line-height: 1.26;
+  --text-title: clamp(3.1rem, 1.9rem + 5.4vw, 6.25rem);
+  --text-title--line-height: 1;
+  --text-h2: clamp(2rem, 1.6rem + 1.6vw, 2.9rem);
+  --text-h2--line-height: 1.12;
+  --text-figure: clamp(2.6rem, 1.9rem + 3vw, 4.5rem);
+  --text-figure--line-height: 1;
+}
+@layer base {
+  body { @apply bg-white font-serif text-body text-black; }
+  html { -webkit-text-size-adjust: 100%; }
+  h1 { @apply text-title font-normal tracking-[-0.015em]; }
+  h2 { @apply text-h2 font-normal tracking-[-0.01em]; }
+  a { @apply underline underline-offset-4; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  /* Links in tables and lists get a finger-sized target without moving the text. */
+  td > a, li > a { @apply relative; }
+  td > a::after, li > a::after { content: ""; position: absolute; inset: -0.7rem -0.5rem; }
+  table { @apply w-full border-collapse font-sans text-small tabular-nums; }
+  th { @apply border-b border-black py-2 pr-4 text-left font-medium; }
+  td { @apply border-b border-stone py-3 pr-4 align-top; }
+}
+@layer components {
+  .band { @apply px-5 py-12 md:px-10 md:py-20; }
+  .inner { @apply mx-auto w-full max-w-7xl; }
+  .button { @apply inline-block cursor-pointer rounded-button border-[1.6px] border-current bg-transparent px-7 py-4 font-sans font-medium tracking-[0.02em] no-underline transition-colors hover:bg-black hover:text-white disabled:cursor-wait disabled:opacity-60; }
+  .bg-black .button { @apply hover:bg-white hover:text-black; }
+  /* Five columns of figures on a phone. */
+  .tight { @apply max-md:text-[0.8125rem] max-md:[&_:is(td,th)]:pr-2 [&_:is(td,th):last-child]:pr-0; }
+  .bg-stone :is(td, tbody th) { border-color: rgb(42 40 41 / 0.25); }
+  .field { @apply mt-1 block w-full border border-black appearance-none rounded-none bg-white px-3 py-3 font-sans text-body text-black; }
+  select.field { background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 0.9rem center; padding-right: 2.4rem; }
+  input[type="date"].field { min-height: 3.1rem; }
+  .label { @apply block font-sans text-small font-medium; }
+}

@@ -1,0 +1,91 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { date } from "@/lib/format";
+import { percent } from "@/lib/performance";
+
+export type Day = [day: string, fund: number, bench: number, holdings: number];
+const H = 340, TOP = 14, BOTTOM = 30, LEFT = 58, RIGHT = 12;
+
+/** Round steps that give about five gridlines. */
+function ticks(lo: number, hi: number) {
+  const raw = (hi - lo) / 5, unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * unit).find((s) => s >= raw)!;
+  const out: number[] = [];
+  for (let i = Math.floor(lo / step); i * step < hi + step; i++) out.push(i * step);
+  return out;
+}
+
+export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => {
+    const seen = new ResizeObserver(([e]) => setWidth(Math.max(280, e.contentRect.width)));
+    seen.observe(box.current!);
+    return () => seen.disconnect();
+  }, []);
+
+  const values = days.flatMap((d) => [d[1], d[2]]);
+  const top = Math.max(0.01, ...values), low = Math.min(0, ...values);
+  // A brief dip just under zero fits in the margin, so it doesn't earn a whole gridline.
+  const grid = ticks(low > -0.05 * top ? 0 : low, top);
+  const [lo, hi] = [grid[0], grid.at(-1)!];
+  // Enough decimals that neighbouring gridlines never share a label.
+  const step = (grid[1] - grid[0]) * 100, digits = step >= 1 && Number.isInteger(+step.toFixed(6)) ? 0 : step >= 0.1 ? 1 : 2;
+  const x = (i: number) => LEFT + (i / Math.max(1, days.length - 1)) * (width - LEFT - RIGHT);
+  const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - BOTTOM);
+  const path = (k: 1 | 2) => days.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[k]).toFixed(1)}`).join("");
+  const years = days.flatMap((d, i) => (i && d[0].slice(0, 4) !== days[i - 1][0].slice(0, 4) ? [i] : []));
+  const every = Math.ceil(years.length / Math.max(1, (width - LEFT) / 56));
+  const shown = at === null ? null : days[at];
+  const pick = (clientX: number) => {
+    const r = box.current!.getBoundingClientRect();
+    setAt(Math.min(days.length - 1, Math.max(0, Math.round(((clientX - r.left - LEFT) / (width - LEFT - RIGHT)) * (days.length - 1)))));
+  };
+  const key = (e: React.KeyboardEvent) => {
+    const move = { ArrowLeft: -1, ArrowRight: 1, PageUp: 21, PageDown: -21 }[e.key];
+    if (e.key === "Escape") return setAt(null);
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      return setAt(e.key === "Home" ? 0 : days.length - 1);
+    }
+    if (!move) return;
+    e.preventDefault();
+    setAt((i) => Math.min(days.length - 1, Math.max(0, (i ?? days.length - 1) + move)));
+  };
+
+  return (
+    <figure className="mt-8">
+      <figcaption className="flex flex-wrap gap-x-8 gap-y-2 font-sans text-small">
+        <span className="flex items-center gap-2"><svg width="28" height="8" aria-hidden="true"><path d="M0 4H28" stroke="var(--color-black)" strokeWidth="2.5" /></svg>Club fund</span>
+        <span className="flex items-center gap-2"><svg width="28" height="8" aria-hidden="true"><path d="M0 4H28" stroke="var(--color-charcoal)" strokeOpacity="0.65" strokeWidth="2" strokeDasharray="5 3" /></svg>{bench}</span>
+      </figcaption>
+      <div className="relative mt-3">
+      <div ref={box} className="touch-pan-y" tabIndex={0} role="img" onKeyDown={key} onBlur={() => setAt(null)}
+        aria-label={`Total return of the club fund and the ${bench} from ${date(days[0][0])} to ${date(days.at(-1)![0])}. Use the arrow keys to read values. The same results by year are in the table below.`}
+        onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => setAt(null)}>
+        <svg width={width} height={H} className="block max-w-full font-sans text-small" aria-hidden="true">
+          {grid.map((v) => <g key={v}>
+            <path d={`M${LEFT} ${y(v)}H${width - RIGHT}`} stroke={Math.abs(v) < 1e-9 ? "var(--color-charcoal)" : "var(--color-stone)"} />
+            <text x={LEFT - 10} y={y(v) + 5} textAnchor="end" fill="var(--color-charcoal)">{(v * 100 || 0).toFixed(digits)}%</text>
+          </g>)}
+          {years.filter((_, k) => k % every === 0).map((i) => x(i) < width - 34 && <text key={i} x={x(i)} y={H - 8} fill="var(--color-charcoal)">{days[i][0].slice(0, 4)}</text>)}
+          <path d={path(2)} fill="none" stroke="var(--color-charcoal)" strokeOpacity="0.65" strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" />
+          <path d={path(1)} fill="none" stroke="var(--color-black)" strokeWidth="2.5" strokeLinejoin="round" />
+          {shown && <g>
+            <path d={`M${x(at!)} ${TOP}V${H - BOTTOM}`} stroke="var(--color-charcoal)" />
+            {([2, 1] as const).map((k) => <circle key={k} cx={x(at!)} cy={y(shown[k])} r="5" fill={k === 1 ? "var(--color-black)" : "var(--color-white)"} stroke={k === 1 ? "var(--color-white)" : "var(--color-charcoal)"} strokeWidth="2" />)}
+          </g>}
+        </svg>
+      </div>
+        {/* Outside the image, so screen readers announce it. */}
+        <div role="status">{shown && <div className="pointer-events-none absolute top-2 w-52 border border-black bg-white px-3 py-2 font-sans text-small" style={{ left: Math.max(0, Math.min(width - 208, x(at!) > width / 2 ? x(at!) - 220 : x(at!) + 12)) }}>
+          <p className="font-medium">{date(shown[0])}</p>
+          <p className="flex justify-between"><span>Club fund</span><span>{percent(shown[1])}</span></p>
+          <p className="flex justify-between"><span>{bench}</span><span>{percent(shown[2])}</span></p>
+          <p className="flex justify-between"><span>Holdings</span><span>{shown[3]}</span></p>
+        </div>}</div>
+      </div>
+    </figure>
+  );
+}
