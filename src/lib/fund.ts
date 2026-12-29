@@ -107,9 +107,14 @@ export function addTo(fund: number[], stock: (number | null)[], from: number, en
     return day;
   });
 }
+/** The fund's running line, moved by the gap between two sets of daily returns that begin the day after its first point. */
+export function redraw(fund: number[], before: number[], after: number[]) {
+  const a = running(before), b = running(after);
+  return fund.map((v, i) => (i ? ((1 + v) * (1 + b[i - 1])) / (1 + a[i - 1]) - 1 : v));
+}
 /** Weight by industry, largest first. Shorts are counted apart because they pull the other way. */
 export function byIndustry(mix: Mix, sector: (ticker: string) => string) {
   const out = new Map<string, number>();
-  for (const m of mix) { const k = m.ticker === "SPY" ? "S&P 500 fund" : sector(m.ticker) + (m.sign < 0 ? ", short" : ""); out.set(k, (out.get(k) ?? 0) + m.weight); }
+  for (const m of mix) { const k = (m.ticker === "SPY" ? "S&P 500 fund" : sector(m.ticker)) + (m.sign < 0 ? ", short" : ""); out.set(k, (out.get(k) ?? 0) + m.weight); }
   return [...out].filter(([, w]) => w > 1e-6).sort((a, b) => b[1] - a[1]);
 }

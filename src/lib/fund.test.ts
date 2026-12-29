@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addTo, byIndustry, fill, growth, metrics, mixReturns, mixWith, moves, running, simulate, stake, type Book, type Position } from "./fund";
+import { addTo, byIndustry, fill, growth, metrics, mixReturns, mixWith, moves, running, simulate, stake, type Book, type Position, redraw } from "./fund";
 
 const at = (ticker: string, more: Partial<Position> = {}): Position => ({ id: ticker, ticker, sign: 1, from: 0, to: 3, open: true, ...more });
 const book: Book = { days: ["a", "b", "c", "d"], series: { SPY: [100, 110, 110, 110], A: [10, 20, 20, 20], B: [10, 10, 5, 5] } };
@@ -57,4 +57,11 @@ it("starts every line at zero, so the chart ends where the table does", () => {
   const spy = [100, 102, 101, 105], r = [0, ...moves(spy).slice(2)];
   expect(running(r).at(-1)).toBeCloseTo(105 / 102 - 1);
   expect(running(r).at(-1)).toBeCloseTo(growth(r.slice(1)));
+});
+it("draws the added stock from the fund's own line and ends at the new total", () => {
+  const all = [0, 0.1, 0.2, -0.05], stock = [10, 10, 20, 15], before = all.slice(2), after = addTo(before, stock, 1, 3, 1, 0.1);
+  const line = redraw(running(all).slice(1), before, after);
+  expect(line[0]).toBeCloseTo(0.1);
+  expect(line.at(-1)).toBeCloseTo(1.1 * (1 + growth(after)) - 1);
+  expect(redraw(running(all).slice(1), before, before)).toEqual(running(all).slice(1).map((v) => expect.closeTo(v)));
 });

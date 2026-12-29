@@ -4,7 +4,7 @@ import { Head } from "@/components/head";
 import { MetricsTable } from "@/components/metrics";
 import { Weights } from "@/components/weights";
 import { requireMember } from "@/lib/auth";
-import { indexes, loadClub } from "@/lib/club";
+import { findStock, indexes, loadClub } from "@/lib/club";
 import { call, date } from "@/lib/format";
 import { between, byIndustry, INDEXES, metrics, moves, running, type Index } from "@/lib/fund";
 import { percent, share } from "@/lib/performance";
@@ -27,13 +27,12 @@ function byYear(days: string[], lines: number[][]) {
 }
 
 export default async function FundPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { db, admin } = await requireMember();
+  const { admin } = await requireMember();
   const q: Record<string, string> = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, [v ?? ""].flat()[0].slice(0, 40)]));
   const asked: Asked = Object.fromEntries(ASKED.flatMap((k) => (q[k] === undefined ? [] : [[k, q[k]]])));
   const now = { end: q.end === "hold" ? "hold" : "sell", who: q.who === "team" ? "team" : "all", vs: q.vs === "QQQ" || q.vs === "IWM" ? q.vs : "SPY" } as { end: string; who: string; vs: Index };
   const link = (change: Partial<Query>) => `/fund?${new URLSearchParams({ ...asked, ...now, ...change })}`;
-  const [club, pitched] = await Promise.all([loadClub({ hold: now.end === "hold", team: now.who === "team" }), db.from("pitches").select("ticker, company").not("ticker", "is", null)]);
-  if (pitched.error) throw new Error("Stocks could not be loaded");
+  const club = await loadClub({ hold: now.end === "hold", team: now.who === "team" });
   const { book, run, positions } = club, last = book.days.length - 1;
   const bar = admin && <p className="mt-10"><Link href="/fund/holdings">Change what the fund holds</Link></p>;
   if (run.returns.length < 60) return <><Head title="Club fund"><p className="mt-3 text-lead">Too few pitches count toward the fund to measure it.</p></Head><section className="band"><div className="inner"><p><Link href="/fund">Show every pitch</Link></p>{bar}</div></section></>;
@@ -48,7 +47,13 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
   const spare = club.mix.find((m) => m.ticker === "SPY")?.weight ?? 0;
   const held = [...club.now].sort((a, b) => b.weight - a.weight || a.position.ticker.localeCompare(b.position.ticker));
 
-  const result = asked.ticker !== undefined ? work(club, asked.when !== "now", q) : null;
+  const stock = asked.ticker ? await findStock(book, asked.ticker) : null;
+  if (stock) asked.ticker = stock.ticker;
+  const trial = stock?.series ? { ...club, book: { ...book, series: { ...book.series, [stock.ticker]: stock.series } } } : club;
+  const result = asked.ticker === undefined ? null
+    : stock && !stock.series ? { problem: `Prices for ${stock.ticker} are being updated. Try again in a few minutes.` }
+    : work(trial, asked.when !== "now", { ...q, ticker: stock?.ticker ?? "" });
+  if (result && !("problem" in result) && stock?.through) result.note += ` The newest price for ${stock.ticker} is from ${date(stock.through)}.`;
 
   return <>
     <Head title="Club fund">
@@ -61,12 +66,12 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
         <Choice label="When a pitch’s horizon ends" options={[{ text: "Sell", href: link({ end: "sell" }), on: now.end === "sell" }, { text: "Hold all", href: link({ end: "hold" }), on: now.end === "hold" }]} />
         <Choice label="Pitches" options={[{ text: "All", href: link({ who: "all" }), on: now.who === "all" }, { text: "Team only", href: link({ who: "team" }), on: now.who === "team" }]} />
       </div>
-      <FundChart days={chart} bench={INDEXES[now.vs]} />
+      <div id="chart"><FundChart days={chart} bench={INDEXES[now.vs]} extra={result && !("problem" in result) ? { name: `With ${result.ticker}`, ...result.line } : null} /></div>
       <p className="mt-4 max-w-3xl">A model, not the club’s brokerage account. Each of the {positions.length} measured pitches is bought at 5% of the fund on the day it was pitched, then left alone{now.end === "sell" && " until its horizon ends"}, so its weight grows or shrinks with its price. The rest sits in the S&amp;P 500. A short earns the opposite of its stock. Dividends count and trading costs don’t.</p>
     </div>
-      <TryForm club={club} names={pitched.data} q={asked} keep={now} result={result} />
+      <TryForm club={club} stock={stock && { ticker: stock.ticker, name: stock.name }} q={asked} keep={now} result={result} />
     </div></section>
-    {result && !("problem" in result) && <TryResult club={club} q={asked} result={result} />}
+    {result && !("problem" in result) && <TryResult club={trial} q={asked} result={result} />}
     <section className={`band ${result && !("problem" in result) ? "" : "!pt-0"}`}><div className="inner">
       <h2>Risk and return</h2>
       <MetricsTable columns={columns.map(([k, m]) => [k, m])} />

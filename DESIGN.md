@@ -12,6 +12,7 @@ The site is built on Squarespace, so sizes are fluid and will differ at other wi
 | `white` | `#ffffff` | Content sections; text and outlines on dark sections |
 | `stone` | `#e0e0db` | Alternate light section (`--lightAccent-hsl`) |
 | `charcoal` | `#2a2829` | Alternate dark section (`--darkAccent-hsl`) |
+| `red` | `#d7191c` | Only the chart line for the fund with a stock added, at the owner’s request |
 
 `--accent-hsl` is black. No navy was found in any theme color or measured section.
 The blue and purple in the UIC logo belong to that image and are not site colors.

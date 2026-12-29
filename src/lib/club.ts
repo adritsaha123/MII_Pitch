@@ -1,6 +1,7 @@
 import "server-only";
 import { FIELDS, type Performance } from "./performance";
 import { fill, INDEXES, simulate, type Book, type Holding, type Index, type Mix, type Position, type Run } from "./fund";
+import { unpack } from "./prices/universe";
 import { serviceClient } from "./supabase/server";
 
 // Raw prices are closed to members in the database. Pages call this after checking who is asking, and show only results.
@@ -60,3 +61,29 @@ export function fundBetween({ run }: Club, from: number, to: number) {
   return n - 1;
 }
 export const indexes = Object.keys(INDEXES) as Index[];
+
+/** Stocks and funds whose ticker or name matches. Only names leave the server, never prices. */
+export async function searchStocks(text: string): Promise<{ ticker: string; name: string }[]> {
+  // Phones type a curly apostrophe; the names use a straight one.
+  const { data, error } = await serviceClient().rpc("search_stocks", { q: text.replace(/[\u2018\u2019]/g, "'") });
+  if (error) throw new Error("Stocks could not be searched");
+  return data;
+}
+/** One stock by ticker, pitched or not. `series` is null while its prices are being updated. */
+export async function findStock(book: Book, text: string) {
+  const ticker = text.trim().toUpperCase();
+  if (!/^[A-Z0-9.\-]{1,12}$/.test(ticker)) return null;
+  const db = serviceClient();
+  const [row, pitch] = await Promise.all([
+    db.from("stock_history").select("name, first_day, closes").eq("ticker", ticker).maybeSingle(),
+    db.from("pitches").select("company").eq("ticker", ticker).not("company", "is", null).limit(1).maybeSingle(),
+  ]);
+  if (row.error || pitch.error) throw new Error("The stock could not be loaded");
+  const own = Object.hasOwn(book.series, ticker) ? book.series[ticker] : null;
+  // A pitched stock keeps the fund's own prices, unless it stopped trading and another company now has the ticker.
+  if (own?.some((v) => v !== null) && (!row.data || own.at(-1) !== null)) return { ticker, name: (row.data?.name ?? pitch.data?.company ?? "") as string, series: own, through: null };
+  if (!row.data) return null;
+  const series = unpack(row.data, book.days);
+  const last = book.days.indexOf(row.data.first_day) + row.data.closes.length - 1;
+  return { ticker, name: row.data.name as string, series: series && fill(series), through: last < book.days.length - 1 ? book.days[last] : null };
+}

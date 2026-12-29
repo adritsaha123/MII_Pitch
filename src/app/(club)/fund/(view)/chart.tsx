@@ -4,6 +4,8 @@ import { date } from "@/lib/format";
 import { percent } from "@/lib/performance";
 
 export type Day = [day: string, fund: number, bench: number, holdings: number];
+/** The fund with a stock added. `from` is the day it joins, counted in chart days, and `values` runs from there. */
+export type Extra = { name: string; from: number; values: number[] };
 const H = 340, TOP = 14, BOTTOM = 30, LEFT = 58, RIGHT = 12;
 
 /** Round steps that give about five gridlines. */
@@ -15,7 +17,7 @@ function ticks(lo: number, hi: number) {
   return out;
 }
 
-export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
+export function FundChart({ days, bench, extra }: { days: Day[]; bench: string; extra?: Extra | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   const [at, setAt] = useState<number | null>(null);
@@ -25,7 +27,7 @@ export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
     return () => seen.disconnect();
   }, []);
 
-  const values = days.flatMap((d) => [d[1], d[2]]);
+  const values = [...days.flatMap((d) => [d[1], d[2]]), ...(extra?.values ?? [])];
   const top = Math.max(0.01, ...values), low = Math.min(0, ...values);
   // A brief dip just under zero fits in the margin, so it doesn't earn a whole gridline.
   const grid = ticks(low > -0.05 * top ? 0 : low, top);
@@ -34,10 +36,10 @@ export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
   const step = (grid[1] - grid[0]) * 100, digits = step >= 1 && Number.isInteger(+step.toFixed(6)) ? 0 : step >= 0.1 ? 1 : 2;
   const x = (i: number) => LEFT + (i / Math.max(1, days.length - 1)) * (width - LEFT - RIGHT);
   const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - BOTTOM);
-  const path = (k: 1 | 2) => days.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[k]).toFixed(1)}`).join("");
+  const line = (v: number[], from = 0) => v.map((n, i) => `${i ? "L" : "M"}${x(from + i).toFixed(1)},${y(n).toFixed(1)}`).join("");
   const years = days.flatMap((d, i) => (i && d[0].slice(0, 4) !== days[i - 1][0].slice(0, 4) ? [i] : []));
   const every = Math.ceil(years.length / Math.max(1, (width - LEFT) / 56));
-  const shown = at === null ? null : days[at];
+  const shown = at === null ? null : days[at], added = at === null ? undefined : extra?.values[at - extra.from];
   const pick = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
     setAt(Math.min(days.length - 1, Math.max(0, Math.round(((clientX - r.left - LEFT) / (width - LEFT - RIGHT)) * (days.length - 1)))));
@@ -59,10 +61,11 @@ export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
       <figcaption className="flex flex-wrap gap-x-8 gap-y-2 font-sans text-small">
         <span className="flex items-center gap-2"><svg width="28" height="8" aria-hidden="true"><path d="M0 4H28" stroke="var(--color-black)" strokeWidth="2.5" /></svg>Club fund</span>
         <span className="flex items-center gap-2"><svg width="28" height="8" aria-hidden="true"><path d="M0 4H28" stroke="var(--color-charcoal)" strokeOpacity="0.65" strokeWidth="2" strokeDasharray="5 3" /></svg>{bench}</span>
+        {extra && <span className="flex items-center gap-2"><svg width="28" height="8" aria-hidden="true"><path d="M0 4H28" stroke="var(--color-red)" strokeWidth="2.5" /></svg>{extra.name}</span>}
       </figcaption>
       <div className="relative mt-3">
       <div ref={box} className="touch-pan-y" tabIndex={0} role="img" onKeyDown={key} onBlur={() => setAt(null)}
-        aria-label={`Total return of the club fund and the ${bench} from ${date(days[0][0])} to ${date(days.at(-1)![0])}. Use the arrow keys to read values. The same results by year are in the table below.`}
+        aria-label={`Total return of the club fund and the ${bench} from ${date(days[0][0])} to ${date(days.at(-1)![0])}.${extra ? ` ${extra.name}, the fund ends at ${percent(extra.values.at(-1)!)} instead of ${percent(days.at(-1)![1])}.` : ""} Use the arrow keys to read values. The same results by year are in the table below.`}
         onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => setAt(null)}>
         <svg width={width} height={H} className="block max-w-full font-sans text-small" aria-hidden="true">
           {grid.map((v) => <g key={v}>
@@ -70,11 +73,13 @@ export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
             <text x={LEFT - 10} y={y(v) + 5} textAnchor="end" fill="var(--color-charcoal)">{(v * 100 || 0).toFixed(digits)}%</text>
           </g>)}
           {years.filter((_, k) => k % every === 0).map((i) => x(i) < width - 34 && <text key={i} x={x(i)} y={H - 8} fill="var(--color-charcoal)">{days[i][0].slice(0, 4)}</text>)}
-          <path d={path(2)} fill="none" stroke="var(--color-charcoal)" strokeOpacity="0.65" strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" />
-          <path d={path(1)} fill="none" stroke="var(--color-black)" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d={line(days.map((d) => d[2]))} fill="none" stroke="var(--color-charcoal)" strokeOpacity="0.65" strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" />
+          <path d={line(days.map((d) => d[1]))} fill="none" stroke="var(--color-black)" strokeWidth="2.5" strokeLinejoin="round" />
+          {extra && <path d={line(extra.values, extra.from)} fill="none" stroke="var(--color-red)" strokeWidth="2.5" strokeLinejoin="round" />}
           {shown && <g>
             <path d={`M${x(at!)} ${TOP}V${H - BOTTOM}`} stroke="var(--color-charcoal)" />
             {([2, 1] as const).map((k) => <circle key={k} cx={x(at!)} cy={y(shown[k])} r="5" fill={k === 1 ? "var(--color-black)" : "var(--color-white)"} stroke={k === 1 ? "var(--color-white)" : "var(--color-charcoal)"} strokeWidth="2" />)}
+            {added !== undefined && <circle cx={x(at!)} cy={y(added)} r="5" fill="var(--color-red)" stroke="var(--color-white)" strokeWidth="2" />}
           </g>}
         </svg>
       </div>
@@ -82,6 +87,7 @@ export function FundChart({ days, bench }: { days: Day[]; bench: string }) {
         <div role="status">{shown && <div className="pointer-events-none absolute top-2 w-52 border border-black bg-white px-3 py-2 font-sans text-small" style={{ left: Math.max(0, Math.min(width - 208, x(at!) > width / 2 ? x(at!) - 220 : x(at!) + 12)) }}>
           <p className="font-medium">{date(shown[0])}</p>
           <p className="flex justify-between"><span>Club fund</span><span>{percent(shown[1])}</span></p>
+          {added !== undefined && <p className="flex justify-between"><span>{extra!.name}</span><span>{percent(added)}</span></p>}
           <p className="flex justify-between"><span>{bench}</span><span>{percent(shown[2])}</span></p>
           <p className="flex justify-between"><span>Holdings</span><span>{shown[3]}</span></p>
         </div>}</div>
