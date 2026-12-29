@@ -4,7 +4,7 @@ import { Head } from "@/components/head";
 import { requireAdmin } from "@/lib/auth";
 import { serviceClient } from "@/lib/supabase/server";
 
-const NAMES: Record<string, string> = { link_requested: "Sign-in link requested", sign_in: "Sign-in", sign_out: "Sign-out", upload: "Upload", holdings: "Holdings list", name_linked: "Name linked", name_unlinked: "Name unlinked", review: "Deck reviewed", error: "Server error" };
+const NAMES: Record<string, string> = { link_requested: "Sign-in link requested", sign_in: "Sign-in", sign_out: "Sign-out", upload: "Upload", holdings: "Holdings list", name_linked: "Name linked", name_unlinked: "Name unlinked", review: "Deck reviewed", details: "Details changed", board: "Board position", portfolio: "Official portfolio", resource: "Resource", challenge: "Challenge entry", error: "Server error" };
 const KEEP_DAYS = 90;
 export default async function Activity({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requireAdmin();

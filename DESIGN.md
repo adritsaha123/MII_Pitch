@@ -12,7 +12,7 @@ The site is built on Squarespace, so sizes are fluid and will differ at other wi
 | `white` | `#ffffff` | Content sections; text and outlines on dark sections |
 | `stone` | `#e0e0db` | Alternate light section (`--lightAccent-hsl`) |
 | `charcoal` | `#2a2829` | Alternate dark section (`--darkAccent-hsl`) |
-| `red` | `#d7191c` | Only the chart line for the fund with a stock added, at the owner’s request |
+| `red` | `#d7191c` | Only the chart line for a changed portfolio (a stock added, or a challenge entry), at the owner’s request |
 
 `--accent-hsl` is black. No navy was found in any theme color or measured section.
 The blue and purple in the UIC logo belong to that image and are not site colors.
@@ -55,5 +55,6 @@ These are our decisions, derived from the measurements above.
 - Bars in charts are black, or outlined for the "before" state.
 - Full-width bands of black, white, stone and charcoal organize a page. No card grids.
 - No shadows, gradients or blur.
+- Motion is short and happens once: headings ease in, charts draw left to right, bars grow. None of it runs for people who ask for less motion.
 - Garamond for headings and prose; the grotesque for navigation, buttons, tables and figures.
 - Gains and losses are shown with a sign, not with an added color.

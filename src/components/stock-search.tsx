@@ -5,7 +5,7 @@ type Stock = { ticker: string; name: string };
 const show = (s: Stock) => (s.name ? `${s.ticker}, ${s.name}` : s.ticker);
 
 /** A search box that suggests stocks by ticker or name. The form sends the chosen ticker, or the typed text if nothing was chosen. */
-export function StockSearch({ start, typed }: { start: Stock | null; typed: string }) {
+export function StockSearch({ start = null, typed = "", label = "Stock", onPick }: { start?: Stock | null; typed?: string; label?: string; onPick?: (s: Stock) => void }) {
   const id = useId(), box = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(start ? show(start) : typed);
   const [picked, setPicked] = useState(start);
@@ -36,10 +36,15 @@ export function StockSearch({ start, typed }: { start: Stock | null; typed: stri
   }, [q, picked, open]);
 
   const list = open && !picked && q && found ? found : [];
-  const pick = (s: Stock) => { setPicked(s); setText(show(s)); setOpen(false); setFound(null); box.current?.focus(); };
+  const pick = (s: Stock) => {
+    // With `onPick`, the box hands the stock over and clears for the next one.
+    if (onPick) { onPick(s); setText(""); setFound(null); box.current?.focus(); return; }
+    setPicked(s); setText(show(s)); setOpen(false); setFound(null); box.current?.focus();
+  };
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && open) { e.preventDefault(); setOpen(false); }
-    else if (!list.length) return;
+    // Enter must not send the whole form while someone is only looking for a stock.
+    else if (!list.length) { if (onPick && e.key === "Enter") e.preventDefault(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAt((at + 1) % list.length); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((at + list.length - 1) % list.length); }
     else if (e.key === "Enter") { e.preventDefault(); pick(list[at]); }
@@ -47,13 +52,13 @@ export function StockSearch({ start, typed }: { start: Stock | null; typed: stri
   const message = !open || picked || !q ? "" : failed ? "Search isn’t working right now. Try again." : found && !found.length ? `No stock matches “${q}”.` : "";
   return (
     <div className="relative">
-      <label className="label" htmlFor={`${id}-box`}>Stock</label>
-      <input ref={box} id={`${id}-box`} className="field" type="text" required placeholder="Ticker or company" maxLength={160}
+      <label className="label" htmlFor={`${id}-box`}>{label}</label>
+      <input ref={box} id={`${id}-box`} className="field" type="text" required={!onPick} placeholder="Ticker or company" maxLength={160}
         role="combobox" aria-expanded={list.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={list.length ? `${id}-${at}` : undefined}
         autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search"
         value={text} onChange={(e) => { setText(e.target.value); setPicked(null); setOpen(true); }}
         onFocus={(e) => { setOpen(true); if (picked) e.target.select(); }} onBlur={() => setOpen(false)} onKeyDown={keys} />
-      <input type="hidden" name="ticker" value={picked?.ticker ?? q.slice(0, 40)} />
+      {!onPick && <input type="hidden" name="ticker" value={picked?.ticker ?? q.slice(0, 40)} />}
       <ul id={`${id}-list`} role="listbox" aria-label="Matching stocks" hidden={!list.length} className="absolute inset-x-0 z-10 -mt-px border border-black bg-white font-sans text-small">
         {list.map((s, i) => (
           // Pressing must not take focus from the box, or the list would close before the click lands.

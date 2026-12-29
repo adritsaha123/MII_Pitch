@@ -17,7 +17,9 @@ export default async function Club({ children }: { children: React.ReactNode }) 
             <NavLink href="/me">My pitches</NavLink>
             <NavLink href="/members">Members</NavLink>
             <NavLink href="/fund">Fund</NavLink>
+            <NavLink href="/resources">Resources</NavLink>
             <NavLink href="/upload">Upload</NavLink>
+            {(me.admin || me.seats.length > 0) && <NavLink href="/board">Board</NavLink>}
             {me.admin && <NavLink href="/review">Review</NavLink>}
           </nav>
           <form action={signOut}><button className="cursor-pointer py-2 hover:underline">Sign out</button></form>

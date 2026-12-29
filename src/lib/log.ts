@@ -1,7 +1,7 @@
 import "server-only";
 import { serviceClient } from "./supabase/server";
 
-export type Kind = "link_requested" | "sign_in" | "sign_out" | "upload" | "holdings" | "name_linked" | "name_unlinked" | "details" | "review" | "error";
+export type Kind = "link_requested" | "sign_in" | "sign_out" | "upload" | "holdings" | "name_linked" | "name_unlinked" | "details" | "review" | "board" | "portfolio" | "resource" | "challenge" | "error";
 /** Signed-out visitors can cause these, so they are capped to keep the log from being flooded. */
 const HOURLY = 200;
 

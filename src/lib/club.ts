@@ -54,6 +54,11 @@ export async function loadClub({ hold = false, team = false } = {}): Promise<Clu
     sectors: new Map(sectors.data.map((s) => [s.ticker, s.sector])),
   };
 }
+export async function loadSectors() {
+  const { data, error } = await serviceClient().from("stock_sectors").select("ticker, sector");
+  if (error) throw new Error("Industries could not be loaded");
+  return new Map(data.map((s) => [s.ticker as string, s.sector as string]));
+}
 /** Fund return between two days, matching a pitch's own dates. */
 export function fundBetween({ run }: Club, from: number, to: number) {
   let n = 1;

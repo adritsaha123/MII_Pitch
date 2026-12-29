@@ -26,7 +26,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
       <p className="mt-5 max-w-2xl text-lead">Everyone who has presented a pitch, what they studied and where it took them.</p>
       <form className="mt-8 flex max-w-xl items-end gap-4">
         {sort !== "name" && <input type="hidden" name="sort" value={sort} />}
-        <label className="label min-w-0 grow">Name, major or workplace<input className="field" type="search" name="q" defaultValue={typed} maxLength={60} /></label>
+        <label className="label min-w-0 grow">Name, firm or major<input className="field" type="search" name="q" defaultValue={typed} maxLength={60} /></label>
         <button className="button px-5 py-3">Search</button>
       </form></Head>
     <section className="band"><div className="inner">

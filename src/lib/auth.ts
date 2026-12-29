@@ -1,19 +1,31 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { PositionName } from "./positions";
 import { userClient } from "./supabase/server";
 
 export const requireMember = cache(async () => {
   const db = await userClient();
   const { data } = await db.auth.getUser();
   if (!data.user) redirect("/login");
-  const { data: profile } = await db.from("profiles").select("id, email, role, member_id").eq("id", data.user.id).maybeSingle();
+  const [{ data: profile }, { data: seats }] = await Promise.all([
+    db.from("profiles").select("id, email, role, member_id").eq("id", data.user.id).maybeSingle(),
+    db.from("board_seats").select("position, email"),
+  ]);
   if (!profile) redirect("/login");
-  return { db, id: profile.id as string, email: profile.email as string, admin: profile.role === "admin", member: profile.member_id as string | null };
+  const admin = profile.role === "admin", held = (seats ?? []).filter((s) => s.email === profile.email).map((s) => s.position as PositionName);
+  // Admins hold every position. The database applies the same rule to every write.
+  return { db, id: profile.id as string, email: profile.email as string, admin, member: profile.member_id as string | null, seats: held, holds: (p: PositionName) => admin || held.includes(p) };
 });
 
 export async function requireAdmin() {
   const me = await requireMember();
   if (!me.admin) redirect("/");
+  return me;
+}
+
+export async function requirePosition(position: PositionName) {
+  const me = await requireMember();
+  if (!me.holds(position)) redirect("/");
   return me;
 }

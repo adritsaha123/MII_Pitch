@@ -8,7 +8,8 @@ import { findStock, indexes, loadClub } from "@/lib/club";
 import { call, date } from "@/lib/format";
 import { between, byIndustry, INDEXES, metrics, moves, running, type Index } from "@/lib/fund";
 import { percent, share } from "@/lib/performance";
-import { FundChart, type Day } from "./chart";
+import { FundChart, type Day } from "@/components/fund-chart";
+import { FundNav } from "@/components/fund-nav";
 import { TryForm, TryResult, work, type Asked } from "./try";
 
 type Query = { end?: string; who?: string; vs?: string };
@@ -35,7 +36,7 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
   const club = await loadClub({ hold: now.end === "hold", team: now.who === "team" });
   const { book, run, positions } = club, last = book.days.length - 1;
   const bar = admin && <p className="mt-10"><Link href="/fund/holdings">Change what the fund holds</Link></p>;
-  if (run.returns.length < 60) return <><Head title="Club fund"><p className="mt-3 text-lead">Too few pitches count toward the fund to measure it.</p></Head><section className="band"><div className="inner"><p><Link href="/fund">Show every pitch</Link></p>{bar}</div></section></>;
+  if (run.returns.length < 60) return <><Head title="Club fund"><FundNav at="/fund" /><p className="mt-3 text-lead">Too few pitches count toward the fund to measure it.</p></Head><section className="band"><div className="inner"><p><Link href="/fund">Show every pitch</Link></p>{bar}</div></section></>;
 
   // The first day is the starting line, so it earns nothing for the indexes either.
   const days = book.days.slice(run.start), daily = (t: string) => [0, ...moves(book.series[t]).slice(run.start + 1)];
@@ -56,7 +57,7 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
   if (result && !("problem" in result) && stock?.through) result.note += ` The newest price for ${stock.ticker} is from ${date(stock.through)}.`;
 
   return <>
-    <Head title="Club fund">
+    <Head title="Club fund"><FundNav at="/fund" />
       <p className="mt-5 max-w-2xl text-lead">Every measured pitch, run as one portfolio since {date(days[0])}.</p>
       <dl className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4">{columns.map(([name, m]) => <div key={name} className="border-t border-white pt-3"><dt className="label">{name}</dt><dd className="mt-2 text-figure">{percent(m.total)}</dd></div>)}</dl>
     </Head>
