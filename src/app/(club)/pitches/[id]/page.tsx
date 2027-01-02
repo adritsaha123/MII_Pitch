@@ -12,9 +12,11 @@ export default async function Pitch({ params }: { params: Promise<{ id: string }
   const { db } = await requireMember();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const { data: p } = await db.from("pitches").select("*, pitch_presenters(members(id, full_name)), decks(id, kind, original_name)").eq("id", id).maybeSingle();
+  const [{ data: p }, { data: perf }] = await Promise.all([
+    db.from("pitches").select("*, pitch_presenters(members(id, full_name)), decks(id, kind, original_name)").eq("id", id).maybeSingle(),
+    db.from("pitch_performance").select(FIELDS).eq("pitch_id", id).maybeSingle<Performance>(),
+  ]);
   if (!p) notFound();
-  const { data: perf } = await db.from("pitch_performance").select(FIELDS).eq("pitch_id", id).maybeSingle<Performance>();
   const against = perf && measured(perf) ? rivals(await loadClub(), perf) : null;
   const people = p.pitch_presenters.map((x: { members: { id: string; full_name: string } }) => x.members)
     .sort((a: { full_name: string }, b: { full_name: string }) => a.full_name.localeCompare(b.full_name));

@@ -8,11 +8,11 @@ export default async function Pitches({ searchParams }: { searchParams: Promise<
   const { db } = await requireMember();
   const typed = [(await searchParams).q ?? ""].flat()[0].trim().slice(0, 60);
   const q = typed.toLowerCase();
-  const { data, error } = await db.from("pitches")
-    .select("id, company, ticker, direction, pitched_on, horizon_months, horizon_min_months, horizon_assumed, pitch_presenters(members(full_name))")
-    .order("pitched_on", { ascending: false, nullsFirst: false });
+  const [{ data, error }, { data: all, error: failed }] = await Promise.all([
+    db.from("pitches").select("id, company, ticker, direction, pitched_on, pitch_presenters(members(full_name))").order("pitched_on", { ascending: false, nullsFirst: false }),
+    db.from("pitch_performance").select(FIELDS),
+  ]);
   if (error) throw new Error("Pitches could not be loaded");
-  const { data: all, error: failed } = await db.from("pitch_performance").select(FIELDS);
   if (failed) throw new Error("Returns could not be loaded");
   const perf = new Map((all as Performance[]).map((x) => [x.pitch_id, x]));
   const rows = data
@@ -40,7 +40,7 @@ export default async function Pitches({ searchParams }: { searchParams: Promise<
               <thead className="sr-only"><tr><th scope="col">Stock</th><th scope="col">Presenters</th><th scope="col">Call</th><th scope="col">Return</th></tr></thead>
               <tbody>{list.map((p) => (
                 <tr key={p.id} className="group relative [&_td]:py-4 first:[&_td]:pt-1">
-                  <td className="md:w-[34%]"><Link href={`/pitches/${p.id}`} className="!static block font-serif text-h3 no-underline group-hover:underline after:!inset-0">{p.ticker ?? p.company ?? "Unidentified stock"}</Link>
+                  <td className="md:w-[34%]"><Link prefetch={false} href={`/pitches/${p.id}`} className="!static block font-serif text-h3 no-underline group-hover:underline after:!inset-0">{p.ticker ?? p.company ?? "Unidentified stock"}</Link>
                     {p.ticker && p.company && p.company !== p.ticker && <span className="mt-0.5 block">{p.company}</span>}
                     <span className="mt-2 block text-charcoal/75 md:hidden">{call(p.direction)}, {date(p.pitched_on)}<br />{p.people.join(", ") || "Presenters not confirmed"}</span></td>
                   <td className="pt-2 max-md:hidden">{p.people.join(", ") || "Not confirmed"}</td>

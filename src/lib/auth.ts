@@ -2,14 +2,15 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { PositionName } from "./positions";
+import { signedInId } from "./supabase/claims";
 import { userClient } from "./supabase/server";
 
 export const requireMember = cache(async () => {
   const db = await userClient();
-  const { data } = await db.auth.getUser();
-  if (!data.user) redirect("/login");
+  const id = await signedInId(db);
+  if (!id) redirect("/login");
   const [{ data: profile }, { data: seats }] = await Promise.all([
-    db.from("profiles").select("id, email, role, member_id").eq("id", data.user.id).maybeSingle(),
+    db.from("profiles").select("id, email, role, member_id").eq("id", id).maybeSingle(),
     db.from("board_seats").select("position, email"),
   ]);
   if (!profile) redirect("/login");
