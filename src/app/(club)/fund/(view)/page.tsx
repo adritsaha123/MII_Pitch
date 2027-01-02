@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Choice } from "@/components/choice";
 import { Head } from "@/components/head";
 import { MetricsTable } from "@/components/metrics";
-import { Weights } from "@/components/weights";
+import { FundBoard } from "@/components/fund-board";
 import { requireMember } from "@/lib/auth";
 import { findStock, indexes, loadClub } from "@/lib/club";
 import { call, date } from "@/lib/format";
-import { between, byIndustry, INDEXES, metrics, moves, running, type Index } from "@/lib/fund";
+import { between, INDEXES, metrics, moves, running, slices, type Index, type Position } from "@/lib/fund";
 import { percent, share } from "@/lib/performance";
 import { FundChart, type Day } from "@/components/fund-chart";
 import { FundNav } from "@/components/fund-nav";
@@ -48,6 +48,8 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
   const spare = club.mix.find((m) => m.ticker === "SPY")?.weight ?? 0;
   const held = [...club.now].sort((a, b) => b.weight - a.weight || a.position.ticker.localeCompare(b.position.ticker));
 
+  const years = byYear(days, [fund, ...lines]), gain = (p: Position) => (between(book.series[p.ticker], p.from, last) ?? 0) * p.sign;
+
   const stock = asked.ticker ? await findStock(book, asked.ticker) : null;
   if (stock) asked.ticker = stock.ticker;
   const trial = stock?.series ? { ...club, book: { ...book, series: { ...book.series, [stock.ticker]: stock.series } } } : club;
@@ -73,29 +75,24 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
       <TryForm club={club} stock={stock && { ticker: stock.ticker, name: stock.name }} q={asked} keep={now} result={result} />
     </div></section>
     {result && !("problem" in result) && <TryResult club={trial} q={asked} result={result} />}
-    <section className={`band ${result && !("problem" in result) ? "" : "!pt-0"}`}><div className="inner">
-      <h2>Risk and return</h2>
-      <MetricsTable columns={columns.map(([k, m]) => [k, m])} />
-    </div></section>
-    <section className="band bg-stone"><div className="inner">
-      <h2>Industries today</h2>
-      <p className="mt-2 max-w-3xl">Share of the fund after the close on {date(book.days[last])}. Pitches start at 5% and move with their prices.{club.mix.some((m) => m.sign < 0) && " Shorts are listed apart because they gain when the industry falls."}</p>
-      <Weights now={byIndustry(club.mix, (t) => club.sectors.get(t) ?? "Not sorted yet")} />
-    </div></section>
-    <section className="band"><div className="inner">
-      <h2>Holdings today</h2>
-      <div className="mt-4 overflow-x-auto"><table className="max-w-5xl">
-        <thead><tr><th scope="col">Stock</th><th scope="col">Call</th><th scope="col" className="max-md:hidden">Added</th><th scope="col">Weight</th><th scope="col">Return</th></tr></thead>
-        <tbody>{held.map(({ position: p, weight }) => { const added = date(book.days[p.from]); return (
-          <tr key={p.id}><td><Link prefetch={false} href={`/pitches/${p.id}`}>{p.ticker}</Link><span className="mt-1 block md:hidden">{added}</span></td><td>{call(p.sign < 0 ? "short" : "long")}</td><td className="max-md:hidden">{added}</td><td>{share(weight)}</td><td>{percent((between(book.series[p.ticker], p.from, last) ?? 0) * p.sign)}</td></tr>); })}
-          {spare > 0.0005 && <tr><td>S&amp;P 500 fund (SPY)</td><td>Long</td><td className="max-md:hidden" /><td>{share(spare)}</td><td /></tr>}</tbody>
-      </table></div>
-      <h2 className="mt-16">Return by year</h2>
-      <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Return by year"><table className="tight max-w-5xl">
-        <thead><tr><th scope="col">Year</th>{columns.map(([k]) => <th key={k} scope="col" className="text-right">{k}</th>)}</tr></thead>
-        <tbody>{byYear(days, [fund, ...lines]).map((r) => <tr key={r.year}><td>{r.year}</td>{r.returns.map((x, i) => <td key={i} className={`text-right ${i ? "" : "font-medium"}`}>{percent(x)}</td>)}</tr>)}</tbody>
-      </table></div>
+    <FundBoard years={years.map((r) => ({ year: r.year, fund: r.returns[0], bench: r.returns[1 + indexes.indexOf(now.vs)] })).reverse()} bench={INDEXES[now.vs]}
+      fund={columns[0][1]} rival={columns[1 + indexes.indexOf(now.vs)][1]} stocks={new Set(held.map((h) => h.position.ticker)).size}
+      slices={slices(club.mix, (t) => club.sectors.get(t) ?? "Not sorted yet")} pitches={held.map(({ position: p }) => ({ id: p.id, ticker: p.ticker, name: club.names.get(p.id)!, gain: gain(p) }))}
+      rows={[
+        ["All seven risk measures", <MetricsTable key="risk" columns={columns.map(([k, m]) => [k, m])} />],
+        [`All ${held.length} holdings`, <div key="held" className="overflow-x-auto" tabIndex={0} role="region" aria-label="Holdings"><table className="tight max-w-5xl">
+          <thead><tr><th scope="col">Stock</th><th scope="col">Call</th><th scope="col" className="max-md:hidden">Industry</th><th scope="col" className="max-md:hidden">Added</th><th scope="col">Weight</th><th scope="col">Return</th></tr></thead>
+          <tbody>{held.map(({ position: p, weight }) => { const added = date(book.days[p.from]); return (
+            <tr key={p.id}><td><Link prefetch={false} href={`/pitches/${p.id}`}>{p.ticker}</Link><span className="mt-1 block md:hidden">{added}</span></td><td>{call(p.sign < 0 ? "short" : "long")}</td><td className="max-md:hidden">{club.sectors.get(p.ticker) ?? "Not sorted yet"}</td><td className="max-md:hidden">{added}</td><td>{share(weight)}</td><td>{percent(gain(p))}</td></tr>); })}
+            {spare > 0.0005 && <tr><td>S&amp;P 500 fund (SPY)</td><td>Long</td><td className="max-md:hidden" /><td className="max-md:hidden" /><td>{share(spare)}</td><td /></tr>}</tbody>
+        </table></div>],
+        ["Every year, every index", <div key="years" className="overflow-x-auto" tabIndex={0} role="region" aria-label="Return by year"><table className="tight max-w-5xl">
+          <thead><tr><th scope="col">Year</th>{columns.map(([k]) => <th key={k} scope="col" className="text-right">{k}</th>)}</tr></thead>
+          <tbody>{years.map((r) => <tr key={r.year}><td>{r.year}</td>{r.returns.map((x, i) => <td key={i} className={`text-right ${i ? "" : "font-medium"}`}>{percent(x)}</td>)}</tr>)}</tbody>
+        </table></div>],
+      ]}>
+      <p className="mt-4 max-w-3xl font-sans text-[0.8125rem] text-white/75">After the close on {date(book.days[last])}. Returns count from the day of each pitch, and a short gains when its stock falls.</p>
       {bar}
-    </div></section>
+    </FundBoard>
   </>;
 }

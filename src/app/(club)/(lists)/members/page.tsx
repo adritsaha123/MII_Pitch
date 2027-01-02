@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Choice } from "@/components/choice";
 import { Head } from "@/components/head";
 import { LinkedIn } from "@/components/linkedin";
+import { MembersNav } from "@/components/members-nav";
 import { requireMember } from "@/lib/auth";
 import { workplace } from "@/lib/format";
 
@@ -22,8 +23,8 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const groups = new Map<string, Person[]>();
   for (const p of people) { const k = sort !== "year" ? "" : p.class_year ? `Class of ${p.class_year}` : "Class year not added"; groups.set(k, [...(groups.get(k) ?? []), p]); }
   return (
-    <><Head title="Members">
-      <p className="mt-5 max-w-2xl text-lead">Everyone who has presented a pitch, what they studied and where it took them.</p>
+    <><Head title="Members"><MembersNav at="/members" />
+      <p className="mt-3 max-w-2xl text-lead">Everyone who has presented a pitch, what they studied and where it took them.</p>
       <form className="mt-8 flex max-w-xl items-end gap-4">
         {sort !== "name" && <input type="hidden" name="sort" value={sort} />}
         <label className="label min-w-0 grow">Name, firm or major<input className="field" type="search" name="q" defaultValue={typed} maxLength={60} /></label>
