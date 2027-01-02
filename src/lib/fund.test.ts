@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addTo, byIndustry, fill, growth, metrics, mixReturns, mixWith, moves, running, simulate, stake, type Book, type Position, redraw } from "./fund";
+import { addTo, byIndustry, fill, growth, metrics, mixReturns, mixWith, moves, running, simulate, slices, stake, type Book, type Position, redraw } from "./fund";
 
 const at = (ticker: string, more: Partial<Position> = {}): Position => ({ id: ticker, ticker, sign: 1, from: 0, to: 3, open: true, ...more });
 const book: Book = { days: ["a", "b", "c", "d"], series: { SPY: [100, 110, 110, 110], A: [10, 20, 20, 20], B: [10, 10, 5, 5] } };
@@ -64,4 +64,13 @@ it("draws the added stock from the fund's own line and ends at the new total", (
   expect(line[0]).toBeCloseTo(0.1);
   expect(line.at(-1)).toBeCloseTo(1.1 * (1 + growth(after)) - 1);
   expect(redraw(running(all).slice(1), before, before)).toEqual(running(all).slice(1).map((v) => expect.closeTo(v)));
+});
+it("keeps the largest industries and folds the rest into one slice that lists its parts", () => {
+  const mix = [["A", 1, 0.3], ["B", -1, 0.1], ["C", 1, 0.25], ["D", 1, 0.2], ["E", -1, 0.1], ["SPY", 1, 0.05]].map(([ticker, sign, weight]) => ({ ticker, sign, weight }) as { ticker: string; sign: 1 | -1; weight: number });
+  const r = slices(mix, (t) => ({ A: "Tech", B: "Tech" })[t] ?? t, 2);
+  expect(r.map((s) => s.name)).toEqual(["Tech", "C", "Everything else"]);
+  expect(r[0].long).toBeCloseTo(0.3); expect(r[0].short).toBeCloseTo(0.1);
+  expect(r[2].long).toBeCloseTo(0.25); expect(r[2].short).toBeCloseTo(0.1);
+  expect(r[2].parts!.map(([k]) => k)).toEqual(["D", "E", "S&P 500 fund"]);
+  expect(slices(mix, (t) => t, 5).some((s) => s.parts)).toBe(false);
 });

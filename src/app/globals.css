@@ -50,6 +50,10 @@
   .tight { @apply max-md:text-[0.8125rem] max-md:[&_:is(td,th)]:pr-2 [&_:is(td,th):last-child]:pr-0; }
   .bg-stone :is(td, tbody th) { border-color: rgb(42 40 41 / 0.25); }
   .bg-stone .rule { stroke: rgb(42 40 41 / 0.25); }
+  .bg-black :is(td, tbody th), .bg-charcoal :is(td, tbody th) { border-color: rgb(255 255 255 / 0.25); }
+  .bg-black thead th, .bg-charcoal thead th { @apply border-white; }
+  /* Stands for a short in a chart's key. */
+  .hatch { background: repeating-linear-gradient(135deg, white 0 2px, transparent 2px 4px); }
   .field { @apply mt-1 block w-full border border-black appearance-none rounded-none bg-white px-3 py-3 font-sans text-body text-black; }
   select.field { background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 0.9rem center; padding-right: 2.4rem; }
   input[type="date"].field { min-height: 3.1rem; }

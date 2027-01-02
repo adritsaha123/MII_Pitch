@@ -9,7 +9,7 @@ export function MetricsTable({ columns }: { columns: [string, Metrics][] }) {
   return <>
     <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Metrics"><table className={columns.length > 2 ? "tight max-w-5xl" : "max-w-2xl"}>
       <thead><tr><th scope="col"><span className="sr-only">Metric</span></th>{columns.map(([name]) => <th key={name} scope="col" className="text-right">{name}</th>)}</tr></thead>
-      <tbody>{ROWS.map(([name, show]) => <tr key={name}><th scope="row" className="border-stone py-3 font-normal">{name}</th>{columns.map(([k, m], i) => <td key={k} className={`text-right whitespace-nowrap ${i === (columns.length > 2 ? 0 : 1) ? "font-medium" : ""}`}>{show(m)}</td>)}</tr>)}</tbody>
+      <tbody>{ROWS.map(([name, show]) => <tr key={name}><th scope="row" className="py-3 font-normal not-in-[.bg-black]:border-stone">{name}</th>{columns.map(([k, m], i) => <td key={k} className={`text-right whitespace-nowrap ${i === (columns.length > 2 ? 0 : 1) ? "font-medium" : ""}`}>{show(m)}</td>)}</tr>)}</tbody>
     </table></div>
     <details className="mt-4 max-w-3xl"><summary className="cursor-pointer py-2 underline underline-offset-4">What these mean</summary>
       <dl className="mt-2 grid gap-x-8 gap-y-3 sm:grid-cols-2 [&_dt]:label">

@@ -53,6 +53,10 @@ These are our decisions, derived from the measurements above.
 - Every page opens with a black band holding the club site's lattice photo under a 65% black layer, then white and stone bands.
 - The bear-and-bull logo is white and only goes on black.
 - Bars in charts are black, or outlined for the "before" state.
+- On a black band, the club or the best result is solid white and whatever it is compared with is white at 45%. Industries are white at 100, 72, 55, 40 and 24%. Diagonal stripes mean a short.
+- On a black band, hairlines are white at 25% and small notes are white at 75%.
+- The fund page shows everything under its chart in one black band, about one screen tall: four figures, three charts side by side, and the full tables closed behind a plus sign.
+- Lines for several people are told apart by weight, dashes and a name at the end of each, never by color.
 - Full-width bands of black, white, stone and charcoal organize a page. No card grids.
 - No shadows, gradients or blur.
 - Motion is short and happens once: headings ease in, charts draw left to right, bars grow. None of it runs for people who ask for less motion.

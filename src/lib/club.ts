@@ -29,14 +29,14 @@ export function priceBook(): Promise<Book> {
   return book;
 }
 
-type Row = { id: string; ticker: string | null; direction: string | null; kind: string };
-export type Club = { book: Book; run: Run; positions: Position[]; mix: Mix; now: Holding[]; sectors: Map<string, string>; at: (day: string | null) => number };
+type Row = { id: string; company: string | null; ticker: string | null; direction: string | null; kind: string };
+export type Club = { book: Book; run: Run; positions: Position[]; mix: Mix; now: Holding[]; sectors: Map<string, string>; /** Company by pitch. */ names: Map<string, string>; at: (day: string | null) => number };
 
 /** The fund as members see it. Sell or hold at the horizon, all pitches or the team's. */
 export async function loadClub({ hold = false, team = false } = {}): Promise<Club> {
   const db = serviceClient();
   const [book, pitches, perf, list, sectors] = await Promise.all([
-    priceBook(), db.from("pitches").select("id, ticker, direction, kind"), db.from("pitch_performance").select(FIELDS),
+    priceBook(), db.from("pitches").select("id, company, ticker, direction, kind"), db.from("pitch_performance").select(FIELDS),
     db.from("holdings_lists").select("holdings(ticker, held, weight)").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle(),
     db.from("stock_sectors").select("ticker, sector"),
   ]);
@@ -59,6 +59,7 @@ export async function loadClub({ hold = false, team = false } = {}): Promise<Clu
     now: held,
     mix: [...held.map(({ position: p, weight }) => ({ ticker: p.ticker, sign: p.sign, weight })), ...(spare > 1e-9 ? [{ ticker: "SPY", sign: 1 as const, weight: spare }] : [])],
     sectors: new Map(sectors.data.map((s) => [s.ticker, s.sector])),
+    names: new Map([...rows.values()].map((p) => [p.id, p.company ?? p.ticker ?? ""])),
   };
 }
 export async function loadSectors() {

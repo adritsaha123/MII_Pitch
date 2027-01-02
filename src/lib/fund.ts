@@ -112,6 +112,20 @@ export function redraw(fund: number[], before: number[], after: number[]) {
   const a = running(before), b = running(after);
   return fund.map((v, i) => (i ? ((1 + v) * (1 + b[i - 1])) / (1 + a[i - 1]) - 1 : v));
 }
+export type Slice = { name: string; long: number; short: number; parts?: [string, number][] };
+/** Industries for a ring: the largest few, then everything else as one slice that lists its parts. */
+export function slices(mix: Mix, sector: (ticker: string) => string, keep = 4): Slice[] {
+  const all = new Map<string, Slice>();
+  for (const m of mix) {
+    const name = m.ticker === "SPY" ? "S&P 500 fund" : sector(m.ticker), s = all.get(name) ?? { name, long: 0, short: 0 };
+    s[m.sign < 0 ? "short" : "long"] += m.weight;
+    all.set(name, s);
+  }
+  const size = (s: Slice) => s.long + s.short, sorted = [...all.values()].filter((s) => size(s) > 1e-6).sort((a, b) => size(b) - size(a));
+  if (sorted.length <= keep + 1) return sorted;
+  const rest = sorted.slice(keep);
+  return [...sorted.slice(0, keep), { name: "Everything else", long: rest.reduce((n, s) => n + s.long, 0), short: rest.reduce((n, s) => n + s.short, 0), parts: rest.map((s) => [s.name, size(s)]) }];
+}
 /** Weight by industry, largest first. Shorts are counted apart because they pull the other way. */
 export function byIndustry(mix: Mix, sector: (ticker: string) => string) {
   const out = new Map<string, number>();
