@@ -1,1 +1,1 @@
-export default function Loading() { return <p role="status" className="band inner text-lead">Loading</p>; }
+export { Loading as default } from "@/components/loading";

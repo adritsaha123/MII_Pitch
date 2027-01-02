@@ -39,7 +39,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
         {name && <h2 className="mb-6">{name}</h2>}
         <ul className="grid grid-cols-2 gap-x-5 sm:grid-cols-3 md:gap-x-8 lg:grid-cols-5">{list.map((m) => (
           <li key={m.id} className="group relative border-t border-black pt-3 pb-9 font-sans text-small">
-            <Link href={`/members/${m.id}`} className="block pr-8 font-serif text-[1.5rem] leading-[1.15] no-underline group-hover:underline after:!inset-0 !static">{m.full_name}</Link>
+            <Link prefetch={false} href={`/members/${m.id}`} className="block pr-8 font-serif text-[1.5rem] leading-[1.15] no-underline group-hover:underline after:!inset-0 !static">{m.full_name}</Link>
             <LinkedIn name={m.full_name} url={m.linkedin} className="!absolute top-0.5 -right-2.5 z-10" />
             {m.workplace && <p className="mt-3 font-medium">{workplace(m)}{m.work_when && <span className="block font-normal">{m.work_when}</span>}</p>}
             {m.major && <p className="mt-2">{m.major}</p>}

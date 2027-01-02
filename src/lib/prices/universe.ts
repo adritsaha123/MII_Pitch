@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { dailyCloses, type Keys } from "./alpaca";
+import { gentle } from "./gentle";
 
 const Assets = z.array(z.object({ symbol: z.string(), name: z.string().nullable(), exchange: z.string(), tradable: z.boolean(), fractionable: z.boolean() }));
 const Volumes = z.object({ bars: z.record(z.string(), z.array(z.object({ c: z.number(), v: z.number() }))) });
@@ -57,6 +58,7 @@ export async function loadUniverse(db: SupabaseClient, keys: Keys, report: (done
   const names = new Map(Assets.parse(await list.json()).filter((a) => a.tradable && a.fractionable && a.exchange !== "OTC" && a.name && /^[A-Z]{1,5}(\.[A-Z])?$/.test(a.symbol)).map((a) => [a.symbol, shortName(a.name!)]));
   const last = days.at(-1)!, symbols = [...names.keys()].sort(), end = `${last}T23:59:59Z`, failed: string[] = [];
   const jobs = Array.from({ length: Math.ceil(symbols.length / 25) }, (_, i) => symbols.slice(i * 25, i * 25 + 25));
+  const save = gentle();
   let done = 0, saved = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let group = jobs.pop(); group; group = jobs.pop()) {
@@ -69,7 +71,7 @@ export async function loadUniverse(db: SupabaseClient, keys: Keys, report: (done
           const p = pack(by.get(ticker) ?? [], days), v = volume[ticker] ?? [];
           return p ? [{ ticker, name: names.get(ticker)!, ...p, traded: v.reduce((n, b) => n + b.c * b.v, 0) / Math.max(1, v.length) }] : [];
         });
-        if (rows.length) { const { error } = await db.from("stock_history").upsert(rows); if (error) throw new Error(error.message); }
+        if (rows.length) { const { error } = await save(() => db.from("stock_history").upsert(rows)); if (error) throw new Error(error.message); }
         saved += rows.length;
       } catch (e) { failed.push(`${group[0]} to ${group.at(-1)}: ${(e as Error).message}`); }
       report((done += group.length), symbols.length);

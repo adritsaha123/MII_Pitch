@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { signedInId } from "@/lib/supabase/claims";
 
 // Decks go from the browser straight to storage, so its address is the one outside connection allowed.
 const policy = (nonce: string) => [
@@ -29,10 +30,10 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await db.auth.getUser();
+  const id = await signedInId(db);
   const path = request.nextUrl.pathname;
   const open = path === "/login" || path === "/auth/confirm";
-  if (!data.user && !open) {
+  if (!id && !open) {
     const away = NextResponse.redirect(new URL("/login", request.url));
     away.headers.set("Content-Security-Policy", csp);
     away.headers.set("Cache-Control", "private, no-store");

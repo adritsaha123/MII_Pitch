@@ -1,4 +1,6 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { FIELDS, type Performance } from "./performance";
 import { fill, INDEXES, simulate, type Book, type Holding, type Index, type Mix, type Position, type Run } from "./fund";
 import { unpack } from "./prices/universe";
@@ -7,14 +9,19 @@ import { serviceClient } from "./supabase/server";
 // Raw prices are closed to members in the database. Pages call this after checking who is asking, and show only results.
 /** The ticker belonged to another company, or a spin-off broke the price series, before these days. */
 const BEGINS: Record<string, string> = { HRI: "2016-07-01", LION: "2024-05-15" };
+/** Reading every price takes the database over two seconds, so all servers share one packed copy. Once it is ten minutes old, the next visitor still gets it at once while a new one loads. */
+const packed = unstable_cache(async () => {
+  const { data, error } = await serviceClient().rpc("price_book");
+  if (error || !data?.days?.length) throw new Error("Prices could not be loaded");
+  const { days, series } = data as Book;
+  return brotliCompressSync(JSON.stringify({ days, series: Object.fromEntries(Object.entries(series).map(([t, s]) => [t, s.map((v) => (v === null ? null : +v.toPrecision(7)))])) }), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).toString("base64");
+}, ["price-book"], { revalidate: 600 });
 let kept: { at: number; book: Promise<Book> } | null = null;
 /** Prices change once a day at most, so each server keeps them for ten minutes. */
 export function priceBook(): Promise<Book> {
   if (kept && Date.now() - kept.at < 600_000) return kept.book;
   const book = (async () => {
-    const { data, error } = await serviceClient().rpc("price_book");
-    if (error || !data?.days?.length) throw new Error("Prices could not be loaded");
-    const { days, series } = data as Book;
+    const { days, series } = JSON.parse(brotliDecompressSync(Buffer.from(await packed(), "base64")).toString()) as Book;
     return { days, series: Object.fromEntries(Object.entries(series).map(([t, s]) => [t, fill(BEGINS[t] ? s.map((v, i) => (days[i] < BEGINS[t] ? null : v)) : s)])) };
   })();
   kept = { at: Date.now(), book };

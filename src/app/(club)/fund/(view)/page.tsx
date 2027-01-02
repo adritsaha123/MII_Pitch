@@ -87,7 +87,7 @@ export default async function FundPage({ searchParams }: { searchParams: Promise
       <div className="mt-4 overflow-x-auto"><table className="max-w-5xl">
         <thead><tr><th scope="col">Stock</th><th scope="col">Call</th><th scope="col" className="max-md:hidden">Added</th><th scope="col">Weight</th><th scope="col">Return</th></tr></thead>
         <tbody>{held.map(({ position: p, weight }) => { const added = date(book.days[p.from]); return (
-          <tr key={p.id}><td><Link href={`/pitches/${p.id}`}>{p.ticker}</Link><span className="mt-1 block md:hidden">{added}</span></td><td>{call(p.sign < 0 ? "short" : "long")}</td><td className="max-md:hidden">{added}</td><td>{share(weight)}</td><td>{percent((between(book.series[p.ticker], p.from, last) ?? 0) * p.sign)}</td></tr>); })}
+          <tr key={p.id}><td><Link prefetch={false} href={`/pitches/${p.id}`}>{p.ticker}</Link><span className="mt-1 block md:hidden">{added}</span></td><td>{call(p.sign < 0 ? "short" : "long")}</td><td className="max-md:hidden">{added}</td><td>{share(weight)}</td><td>{percent((between(book.series[p.ticker], p.from, last) ?? 0) * p.sign)}</td></tr>); })}
           {spare > 0.0005 && <tr><td>S&amp;P 500 fund (SPY)</td><td>Long</td><td className="max-md:hidden" /><td>{share(spare)}</td><td /></tr>}</tbody>
       </table></div>
       <h2 className="mt-16">Return by year</h2>

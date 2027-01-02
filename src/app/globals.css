@@ -11,6 +11,8 @@
   --font-serif: "garamond-premier-pro-display", var(--garamond), Garamond, serif;
   --font-sans: "aktiv-grotesk", var(--grotesk), Arial, sans-serif;
   --radius-button: 7.2px;
+  /* Below this the menu folds into three bars. */
+  --breakpoint-wide: 68rem;
   --text-small: 0.9375rem;
   --text-body: 1.0125rem;
   --text-body--line-height: 1.4;
